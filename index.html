@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#09131d" />
+    <meta name="description" content="Neon Coast — an original third-person open-world driving sandbox." />
+    <title>Neon Coast — Open World</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./node_modules/three/build/three.module.js",
+          "three/addons/": "./node_modules/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <div id="hud">
+      <header class="top-left">
+        <div class="brand">NEON <span>COAST</span></div>
+        <div id="district">OCEAN DISTRICT</div>
+        <div id="partnerStatus">PARTNER · NOVA</div>
+        <div id="populationCount">CITY POPULATION · 1,000</div>
+      </header>
+      <div class="top-right">
+        <div class="wallet"><small>WALLET</small><strong id="cash">$1,200</strong></div>
+        <div class="wallet"><small>BANK</small><strong id="bankBalance">$8,200</strong></div>
+        <div id="wanted" aria-label="Heat level">HEAT 0</div>
+      </div>
+      <section id="mission">
+        <div class="mission-kicker">FREE ROAM</div>
+        <div id="missionText">Explore the coast. Meet the neighborhood.</div>
+      </section>
+      <div id="vehicleInfo"><small id="vehicleType">SEDAN</small><span id="speed">0</span><small>MPH</small></div>
+      <button id="cameraToggle" type="button" aria-label="Switch camera view">CAM 01 · FOLLOW</button>
+      <div class="health-wrap">
+        <div class="status-line"><small>HEALTH</small><small>HUNGER <span id="hungerText">78%</span></small></div>
+        <div class="health-track"><div id="healthBar"></div></div>
+        <div class="hunger-track"><div id="hungerBar"></div></div>
+      </div>
+      <canvas id="minimap" width="180" height="180" aria-label="City map"></canvas>
+      <div id="controls">
+        <span><b>WASD</b> MOVE / DRIVE</span>
+        <span><b>E</b> INTERACT / TALK</span>
+        <span><b>SHIFT</b> SPRINT</span>
+        <span><b>F</b> BOOST</span>
+        <span><b>G</b> FIRE · POLICE RESPOND</span>
+        <span><b>E</b> START RACE</span>
+        <span><b>B</b> START BUSINESS</span>
+        <span><b>Q / CTRL</b> HELI UP / DOWN · <b>WASD</b> FLY</span>
+        <span><b>C</b> CAR · <b>P</b> SPORT · <b>M</b> FORMULA</span>
+        <span><b>U/Y/K/O/H/T</b> BUS / BIKE / TANK / BOAT / HELI / TRAIN</span>
+        <span><b>F2</b> ADMIN</span>
+        <span><b>CAM</b> SWITCH VIEW</span>
+      </div>
+      <button id="startBusinessButton" type="button">B · START A BUSINESS HERE</button>
+      <div id="toast" role="status"></div>
+    </div>
+
+    <div id="startScreen">
+      <div class="start-content">
+        <div class="eyebrow">A THIRD-PERSON OPEN-WORLD SANDBOX</div>
+        <h1>NEON<br /><em>COAST</em></h1>
+        <p>Drive, fly, sail, ride, talk, and build your own corner of the coast.</p>
+        <button id="startButton" type="button">START EXPLORING <span>↗</span></button>
+        <div class="start-hint">WASD TO MOVE &nbsp;·&nbsp; E TO INTERACT</div>
+      </div>
+    </div>
+
+    <div id="startupError" role="alert" hidden></div>
+    <script>
+      const startSignal = () => {
+        window.neonCoastStartRequested = true;
+        window.dispatchEvent(new Event("neon-coast:start"));
+      };
+      document.getElementById("startButton").addEventListener("pointerup", startSignal);
+      document.getElementById("startButton").addEventListener("click", startSignal);
+      const showStartupError = (message) => {
+        const errorBox = document.getElementById("startupError");
+        errorBox.hidden = false;
+        errorBox.textContent = `Game startup error: ${message}`;
+      };
+      window.addEventListener("error", (event) => {
+        const source = event.filename || "";
+        const message = event.message || "";
+        if (/(?:chrome|moz|safari-web)-extension:\/\//i.test(source) || /metamask/i.test(message)) return;
+        showStartupError(message || "Unable to initialize the game.");
+      });
+      window.addEventListener("unhandledrejection", (event) => {
+        const reason = event.reason;
+        const details = reason instanceof Error ? `${reason.message} ${reason.stack ?? ""}` : String(reason);
+        if (/(?:chrome|moz|safari-web)-extension:\/\//i.test(details) || /metamask/i.test(details)) return;
+        showStartupError(details);
+      });
+    </script>
+
+    <section id="businessPanel" class="business-panel" aria-live="polite">
+      <button class="panel-close" data-close aria-label="Close">×</button>
+      <div class="panel-tag" id="panelTag">LOCAL BUSINESS</div>
+      <h2 id="panelTitle">Corner Store</h2>
+      <p class="panel-copy" id="panelCopy"></p>
+      <div id="shopOptions" class="shop-options">
+        <button class="shop-item" data-buy="drink"><span>01</span><b>Energy drink</b><small>$250 · restore health</small><i>BUY ↗</i></button>
+        <button class="shop-item" data-buy="tuneup"><span>02</span><b>Quick tune-up</b><small>$400 · repair your car</small><i>BUY ↗</i></button>
+        <button class="shop-item" data-buy="outfit"><span>03</span><b>Coastline jacket</b><small>$600 · a fresh look</small><i>BUY ↗</i></button>
+      </div>
+      <div id="foodOptions" class="food-options">
+        <button class="shop-item" data-eat="plate"><span>01</span><b>Coast plate</b><small>$80 · +40 hunger</small><i>EAT ↗</i></button>
+        <button class="shop-item" data-eat="sandwich"><span>02</span><b>Market sandwich</b><small>$45 · +24 hunger</small><i>EAT ↗</i></button>
+        <button class="shop-item" data-eat="coffee"><span>03</span><b>Iced coffee</b><small>$15 · +10 hunger</small><i>DRINK ↗</i></button>
+      </div>
+      <div id="bankOptions" class="bank-options">
+        <label for="transferAmount">TRANSFER AMOUNT</label>
+        <input id="transferAmount" type="number" min="1" step="50" value="500" />
+        <div class="transfer-buttons">
+          <button data-transfer="deposit">DEPOSIT</button>
+          <button data-transfer="withdraw">WITHDRAW</button>
+        </div>
+      </div>
+      <div id="businessOptions" class="business-options">
+        <p id="businessStats"></p>
+        <button id="collectBusinessButton" type="button">COLLECT EARNINGS</button>
+      </div>
+      <button id="heistButton" class="heist-button" data-heist>TAKE THE RISK · START SHOP HEIST</button>
+      <div class="panel-foot">PRESS <b>ESC</b> TO CLOSE</div>
+    </section>
+
+    <section id="conversationPanel" class="business-panel conversation-panel" aria-live="polite">
+      <button class="panel-close" data-close aria-label="Close conversation">×</button>
+      <div class="panel-tag">NEIGHBORHOOD</div>
+      <h2 id="conversationName">Resident</h2>
+      <p class="panel-copy" id="conversationText"></p>
+      <div class="panel-foot">PRESS <b>E</b> OR <b>ESC</b> TO WRAP UP</div>
+    </section>
+
+    <section id="adminConsole" aria-label="Local game admin console">
+      <header>
+        <strong>NEON COAST · LOCAL ADMIN</strong>
+        <button id="adminClose" type="button" aria-label="Close admin console">×</button>
+      </header>
+      <pre id="adminOutput" aria-live="polite">Local sandbox commands only. Type help to see the allowlisted commands.</pre>
+      <form id="adminForm">
+        <label for="adminCommand">&gt;</label>
+        <input id="adminCommand" type="text" autocomplete="off" spellcheck="false" placeholder="help" />
+        <button type="submit">RUN</button>
+      </form>
+    </section>
+
+    <div id="prisonStatus" aria-live="assertive">
+      <strong>IN CUSTODY</strong>
+      <span id="prisonCountdown"></span>
+    </div>
+    <div id="interactionHint"></div>
+    <script type="module" id="gameModule" src="game3d.js"></script>
+    <script>
+      document.getElementById("gameModule").addEventListener("error", () => {
+        showStartupError("Unable to load game3d.js. Check the browser network or module error.");
+      });
+    </script>
+  </body>
+</html>

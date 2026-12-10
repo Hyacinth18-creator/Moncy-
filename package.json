@@ -1,0 +1,43 @@
+{
+  "name": "neon-coast",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Neon Coast open-world driving sandbox",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64",
+    "dist:win:portable": "electron-builder --win portable --x64"
+  },
+  "dependencies": {
+    "three": "0.171.0"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.hyacinth18.neoncoast",
+    "productName": "Neon Coast",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "index.html",
+      "game3d.js",
+      "styles.css",
+      "main.cjs",
+      "package.json",
+      "node_modules/three/**/*"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}
